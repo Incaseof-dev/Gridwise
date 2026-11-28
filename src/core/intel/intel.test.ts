@@ -395,3 +395,13 @@ describe('IntelAlerts', () => {
     expect(a.rows([report('AZBR-2')], dist, sec, settings, T0 + 70_000).approaching).toBe(false);
   });
 });
+
+describe('intel character setting', () => {
+  it('is automatic by default and keeps only a positive whole character id', () => {
+    expect(migrateSettings({}, '/h').intel.character).toBeNull();
+    expect(migrateSettings({ intel: { character: 90000042 } }, '/h').intel.character).toBe(90000042);
+    for (const bad of [0, -5, 1.5, '90000042', 'x', null]) {
+      expect(migrateSettings({ intel: { character: bad } }, '/h').intel.character).toBeNull();
+    }
+  });
+});

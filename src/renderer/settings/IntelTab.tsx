@@ -78,6 +78,9 @@ function AlertRow({
   );
 }
 
+const pilotLabel = (p: { characterId: number | null; name: string | null }) =>
+  p.name ?? (p.characterId !== null ? `Character ${p.characterId}` : 'Your character');
+
 /** Settings → Intel (EVE-99): the channels to read, how far to look, and the sounds. */
 export function IntelTab({ vm }: { vm: AppViewModel }) {
   const s = vm.settings.intel;
@@ -109,8 +112,13 @@ export function IntelTab({ vm }: { vm: AppViewModel }) {
         Open the channel in game, so EVE writes its chat log.
       </p>
       <div className={`status ${vm.intel.state === 'watching' ? 'watching' : ''}`}>
-        {STATE_TEXT[vm.intel.state]}
-        {vm.intel.origin && ` You are in ${vm.intel.origin}.`}
+        {vm.intel.state === 'noSystem' && vm.intel.pilot.pinned
+          ? `Watching. ${pilotLabel(vm.intel.pilot)}'s system is not known yet: log that character in, or jump once.`
+          : STATE_TEXT[vm.intel.state]}
+        {vm.intel.origin &&
+          (vm.intel.pilot.name
+            ? ` ${vm.intel.pilot.name} is in ${vm.intel.origin}.`
+            : ` You are in ${vm.intel.origin}.`)}
         {vm.intel.state === 'watching' &&
           ` ${vm.intel.rows.length} report(s) within ${s.range} jumps` +
             (vm.intel.lastMessageMs
@@ -135,6 +143,26 @@ export function IntelTab({ vm }: { vm: AppViewModel }) {
             : 'Puts a made-up hostile one jump away for 30 seconds, with the warning sound.'}
         </span>
       </p>
+
+      <div className="field">
+        <label>Measure from</label>
+        <select
+          value={s.character ?? ''}
+          onChange={(e) => set({ character: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">Automatic: the character active in the game logs</option>
+          {vm.intel.pilots.map((p) => (
+            <option key={p.characterId} value={p.characterId}>
+              {pilotLabel(p)}
+              {p.system ? ` (${p.system})` : ' (not seen in Local)'}
+            </option>
+          ))}
+        </select>
+        <p className="muted small">
+          Multiboxing: pick the character whose system the jumps, the sounds and the kills are counted from, so the
+          intel does not follow whichever window was active last.
+        </p>
+      </div>
 
       <div className="field">
         <label>Intel channels</label>

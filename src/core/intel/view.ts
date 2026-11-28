@@ -113,6 +113,9 @@ export interface IntelView {
    * may route differently with its own preferences. Gone on arrival.
    */
   destination: { systemId: number; name: string; jumps: number; route: number[] } | null;
+  /** The character intel is measured from, and the ones to pick from (Settings → Intel, multiboxing). */
+  pilot: { characterId: number | null; name: string | null; pinned: boolean };
+  pilots: { characterId: number; name: string | null; system: string | null }[];
   /** Chat channels seen in the chat logs lately, for picking one in Settings. */
   knownChannels: string[];
   /** List or graph (EVE-102). */

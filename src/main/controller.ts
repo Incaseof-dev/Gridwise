@@ -825,7 +825,6 @@ export class AppController {
     void w.start();
   }
 
-  /** The active character's system (its Local log), else the system seen last; null in the Abyss or unknown. */
   /** The pilot's side for the kill counts: corporation and alliance, plus the blues when that is on. */
   private killSideOf(blues: boolean): Affiliation | null {
     const id = this.intelCharacterId();
@@ -836,20 +835,53 @@ export class AppController {
     return b ? { ...us, blueCorps: b.corps, blueAlliances: b.alliances } : us;
   }
 
-  /** The pilot whose side the kills are counted from: the active game log's character, else the latest in Local. */
+  /**
+   * The character intel follows (distances, the kills' side, the destination): the one picked in Settings → Intel
+   * (multiboxing), else the active game log's character, else the latest in Local.
+   */
   private intelCharacterId(): number | null {
+    const pinned = this.store.get().intel.character;
+    if (pinned !== null) return pinned;
     const id = this.tracker.active()?.characterId;
     if (id !== undefined && id !== null) return id;
     const latest = [...this.localSystems].filter(([c]) => c !== null).sort((a, b) => b[1].timeMs - a[1].timeMs)[0];
     return latest?.[0] ?? this.esi.pilotId(null);
   }
 
+  /** The followed character's system (its Local log); unpicked, else the system seen last. Null in the Abyss. */
   private intelOriginId(): number | null {
-    const id = this.tracker.active()?.characterId;
+    const pinned = this.store.get().intel.character;
+    const id = pinned ?? this.tracker.active()?.characterId;
     const mine = id !== undefined ? this.localSystems.get(id) : undefined;
-    const latest = mine ?? [...this.localSystems.values()].sort((a, b) => b.timeMs - a.timeMs)[0];
+    // A picked character stays the origin even while another one moves: no system until its own Local is read.
+    const latest =
+      pinned !== null ? mine : (mine ?? [...this.localSystems.values()].sort((a, b) => b.timeMs - a.timeMs)[0]);
     if (!latest || latest.system === ABYSS_SYSTEM) return null;
     return this.jumps?.system(latest.system)?.id ?? null;
+  }
+
+  private intelPilotView(): IntelView['pilot'] {
+    const id = this.intelCharacterId();
+    const name = id === null ? null : (this.intelPilots().find((p) => p.characterId === id)?.name ?? null);
+    return { characterId: id, name, pinned: this.store.get().intel.character !== null };
+  }
+
+  /** The characters to follow for intel (Settings → Intel): seen in Local or the game logs, or logged in to ESI. */
+  private intelPilots(): IntelView['pilots'] {
+    const names = new Map<number, string | null>();
+    for (const c of this.esi.view().characters) names.set(c.characterId, c.name);
+    for (const c of this.tracker.characters()) if (c.characterId !== null) names.set(c.characterId, c.name);
+    const ids = new Set<number>([...names.keys()]);
+    for (const id of this.localSystems.keys()) if (id !== null) ids.add(id);
+    const pinned = this.store.get().intel.character;
+    if (pinned !== null) ids.add(pinned);
+    return [...ids]
+      .map((id) => ({
+        characterId: id,
+        name: names.get(id) ?? null,
+        system: this.localSystems.get(id)?.system ?? null,
+      }))
+      .sort((a, b) => (a.name ?? `~${a.characterId}`).localeCompare(b.name ?? `~${b.characterId}`));
   }
 
   /** Chat channels with a log in the last two weeks, for the channel picker (the date is in the file name). */
@@ -886,6 +918,8 @@ export class AppController {
       feed: { files: this.intel?.files ?? 0, lastReadMs: this.intel?.lastReadMs ?? null },
       testing: false,
       destination: null,
+      pilot: this.intelPilotView(),
+      pilots: this.intelPilots(),
       knownChannels: this.knownChannels(),
       view: s.view,
       graph: null,

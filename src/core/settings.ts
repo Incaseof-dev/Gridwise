@@ -123,6 +123,11 @@ export interface IntelSettings {
   zkill: { mode: ZkillMode; quietMin: number; keepMin: number; sound: boolean; blues: boolean };
   /** EVE-103: Ctrl+click on the graph sets the in-game destination (needs the ESI waypoint scope). */
   destination: boolean;
+  /**
+   * Whose system intel is measured from (multiboxing): a character id, or null = the one active in the game logs,
+   * else the one whose Local changed last.
+   */
+  character: number | null;
 }
 
 export type ZkillMode = 'off' | 'quiet' | 'always';
@@ -353,6 +358,7 @@ export function defaultSettings(home: string, platform = 'linux'): Settings {
       graphNames: 'marked',
       zkill: { mode: 'quiet', quietMin: 5, keepMin: 15, sound: true, blues: false },
       destination: false,
+      character: null,
     },
   };
 }
@@ -470,5 +476,6 @@ function normalizeIntel(v: IntelSettings | undefined, d: IntelSettings): IntelSe
       blues: typeof v?.zkill?.blues === 'boolean' ? v.zkill.blues : d.zkill.blues,
     },
     destination: typeof v?.destination === 'boolean' ? v.destination : d.destination,
+    character: Number.isSafeInteger(v?.character) && v!.character! > 0 ? v!.character : null,
   };
 }
